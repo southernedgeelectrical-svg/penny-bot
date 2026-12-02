@@ -76,6 +76,10 @@ class FeedRenderer(
     private var sensorOrientation = 90
     private var released = false
 
+    /** How far the picture can currently be shifted (fraction of screen); read by the settings screen. */
+    @Volatile var lastMaxX = 1f
+    @Volatile var lastMaxY = 1f
+
     private val quad: FloatBuffer = floatBuffer(
         // x, y, u, v
         -1f, -1f, 0f, 0f,
@@ -336,14 +340,15 @@ class FeedRenderer(
             val ih = if (rot % 180 == 0) previewSize.height else previewSize.width
 
             // Fill the screen (center-crop), then apply the user's zoom
-            // Never smaller than the screen, so there is no dark border around the picture
-            val fill = max(width.toFloat() / iw, height.toFloat() / ih) * max(1f, pr.zoom)
+            val fill = max(width.toFloat() / iw, height.toFloat() / ih) * pr.zoom.coerceIn(Z_MIN, Z_MAX)
             val sx = iw * fill / width
             val sy = ih * fill / height
 
-            // Shift only as far as the zoomed picture allows, so no black band ever shows
-            val maxX = max(0f, (sx - 1f) / 2f)
-            val maxY = max(0f, (sy - 1f) / 2f)
+            // Bigger than the screen: shift only as far as the picture allows (no black band).
+            // Smaller than the screen: keep the whole picture on screen.
+            val maxX = abs(sx - 1f) / 2f
+            val maxY = abs(sy - 1f) / 2f
+            lastMaxX = maxX; lastMaxY = maxY
             val ox = pr.offsetX.coerceIn(-maxX, maxX)
             val oy = pr.offsetY.coerceIn(-maxY, maxY)
 
@@ -399,6 +404,8 @@ class FeedRenderer(
 
     companion object {
         private const val TAG = "SeeThrough"
+        const val Z_MIN = 0.25f
+        const val Z_MAX = 6f
 
         private const val VERTEX = """
             attribute vec4 aPos;

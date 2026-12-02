@@ -13,6 +13,9 @@ import android.os.Bundle
 import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.view.GestureDetector
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowInsets
@@ -117,7 +120,41 @@ class SettingsActivity : Activity() {
                 renderer = null
             }
         })
-        preview.setOnClickListener { if (panel.visibility != View.VISIBLE) panel.visibility = View.VISIBLE }
+        // Pinch to size the picture, drag to move it, tap to bring the controls back
+        val pinch = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(d: ScaleGestureDetector): Boolean {
+                val p = Prefs.profile(this@SettingsActivity, screen)
+                val z = (p.zoom * d.scaleFactor).coerceIn(FeedRenderer.Z_MIN, FeedRenderer.Z_MAX)
+                Prefs.saveProfile(this@SettingsActivity, screen, p.copy(zoom = z))
+                loadProfileIntoControls(); renderer?.refresh()
+                return true
+            }
+        })
+        val taps = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (panel.visibility != View.VISIBLE) panel.visibility = View.VISIBLE
+                return true
+            }
+            override fun onScroll(e1: MotionEvent?, e2: MotionEvent, dx: Float, dy: Float): Boolean {
+                if (pinch.isInProgress || e2.pointerCount > 1) return true
+                val p = Prefs.profile(this@SettingsActivity, screen)
+                val w = preview.width.coerceAtLeast(1).toFloat()
+                val h = preview.height.coerceAtLeast(1).toFloat()
+                val mx = renderer?.lastMaxX ?: 1f
+                val my = renderer?.lastMaxY ?: 1f
+                Prefs.saveProfile(this@SettingsActivity, screen, p.copy(
+                    offsetX = (p.offsetX - dx / w).coerceIn(-mx, mx),
+                    offsetY = (p.offsetY - dy / h).coerceIn(-my, my)
+                ))
+                loadProfileIntoControls(); renderer?.refresh()
+                return true
+            }
+        })
+        preview.setOnTouchListener { _, ev ->
+            pinch.onTouchEvent(ev)
+            taps.onTouchEvent(ev)
+            true
+        }
         root.addView(preview, FrameLayout.LayoutParams(MATCH, MATCH))
 
         panel = LinearLayout(this).apply {
@@ -131,7 +168,7 @@ class SettingsActivity : Activity() {
 
         title = text("", 18f, bold = true)
         panel.addView(title)
-        panel.addView(text("Hold the phone where you normally hold it, then line the picture up with what's really behind it.", 13f).apply {
+        panel.addView(text("Hold the phone where you normally hold it. Pinch the picture to size it and drag it to line it up with what's really behind the phone.", 13f).apply {
             setTextColor(Color.rgb(190, 200, 215)); setPadding(0, dp(2), 0, dp(8))
         })
 
@@ -144,7 +181,7 @@ class SettingsActivity : Activity() {
         panel.addView(row1)
 
         zoomLabel = label(); panel.addView(zoomLabel)
-        zoomBar = seek(300) { saveFromControls() }; panel.addView(zoomBar)
+        zoomBar = seek(575) { saveFromControls() }; panel.addView(zoomBar)
         xLabel = label(); panel.addView(xLabel)
         xBar = seek(100) { saveFromControls() }; panel.addView(xBar)
         yLabel = label(); panel.addView(yLabel)
@@ -199,9 +236,9 @@ class SettingsActivity : Activity() {
         loading = true
         val p = Prefs.profile(this, screen)
         title.text = "Adjusting: ${screen.label}"
-        zoomBar.progress = ((p.zoom * 100f) - 100f).roundToInt().coerceIn(0, 300)
-        xBar.progress = ((p.offsetX * 100f) + 50f).roundToInt().coerceIn(0, 100)
-        yBar.progress = ((p.offsetY * 100f) + 50f).roundToInt().coerceIn(0, 100)
+        zoomBar.progress = ((p.zoom * 100f) - 25f).roundToInt().coerceIn(0, 575)
+        xBar.progress = ((p.offsetX * 50f) + 50f).roundToInt().coerceIn(0, 100)
+        yBar.progress = ((p.offsetY * 50f) + 50f).roundToInt().coerceIn(0, 100)
         brightBar.progress = ((Prefs.brightness(this) * 100f) - 20f).roundToInt().coerceIn(0, 80)
         fpsBox.isChecked = Prefs.fpsCap(this)
         updateLabels()
@@ -212,16 +249,16 @@ class SettingsActivity : Activity() {
         if (loading) return
         val old = Prefs.profile(this, screen)
         Prefs.saveProfile(this, screen, old.copy(
-            zoom = (zoomBar.progress + 100) / 100f,
-            offsetX = (xBar.progress - 50) / 100f,
-            offsetY = (yBar.progress - 50) / 100f
+            zoom = (zoomBar.progress + 25) / 100f,
+            offsetX = (xBar.progress - 50) / 50f,
+            offsetY = (yBar.progress - 50) / 50f
         ))
         updateLabels()
         renderer?.refresh()
     }
 
     private fun updateLabels() {
-        zoomLabel.text = "Zoom: ${zoomBar.progress + 100}%"
+        zoomLabel.text = "Zoom: ${zoomBar.progress + 25}%   (or pinch the picture)"
         xLabel.text = "Left / right: ${signed(xBar.progress - 50)}"
         yLabel.text = "Up / down: ${signed(yBar.progress - 50)}"
         brightLabel.text = "Brightness: ${brightBar.progress + 20}%"
