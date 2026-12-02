@@ -341,8 +341,14 @@ class FeedRenderer(
             val sx = iw * fill / width
             val sy = ih * fill / height
 
+            // Shift only as far as the zoomed picture allows, so no black band ever shows
+            val maxX = max(0f, (sx - 1f) / 2f)
+            val maxY = max(0f, (sy - 1f) / 2f)
+            val ox = pr.offsetX.coerceIn(-maxX, maxX)
+            val oy = pr.offsetY.coerceIn(-maxY, maxY)
+
             Matrix.setIdentityM(mvp, 0)
-            Matrix.translateM(mvp, 0, pr.offsetX * 2f, -pr.offsetY * 2f, 0f)
+            Matrix.translateM(mvp, 0, ox * 2f, -oy * 2f, 0f)
             Matrix.scaleM(mvp, 0, sx, sy, 1f)
 
             // Texture coords: rotate about the centre, then apply the SurfaceTexture's own transform
