@@ -305,8 +305,20 @@ class FeedRenderer(
         }
     } catch (e: Exception) { 0 }
 
+    private val qw = IntArray(1)
+    private val qh = IntArray(1)
+
     private fun draw() {
-        if (released || eglSurface == EGL14.EGL_NO_SURFACE || width <= 0 || height <= 0) return
+        if (released || eglSurface == EGL14.EGL_NO_SURFACE) return
+        // Ask the surface for its real size every frame. When the Fold switches screens the
+        // wallpaper surface can change size without a size-change callback, which left the
+        // picture stuck in a corner at the old size.
+        if (EGL14.eglQuerySurface(eglDisplay, eglSurface, EGL14.EGL_WIDTH, qw, 0) &&
+            EGL14.eglQuerySurface(eglDisplay, eglSurface, EGL14.EGL_HEIGHT, qh, 0) &&
+            qw[0] > 0 && qh[0] > 0) {
+            width = qw[0]; height = qh[0]
+        }
+        if (width <= 0 || height <= 0) return
         GLES20.glViewport(0, 0, width, height)
         GLES20.glClearColor(0.06f, 0.06f, 0.07f, 1f)
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT)

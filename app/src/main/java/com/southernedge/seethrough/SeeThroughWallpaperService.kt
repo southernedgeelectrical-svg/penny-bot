@@ -40,6 +40,9 @@ class SeeThroughWallpaperService : WallpaperService() {
 
         override fun onVisibilityChanged(visible: Boolean) {
             this.visible = visible
+            // Re-read the size each time the wallpaper comes back (e.g. after folding/unfolding)
+            val f = surfaceHolder.surfaceFrame
+            if (f.width() > 0 && f.height() > 0) renderer?.setSize(f.width(), f.height())
             renderer?.setCameraOn(visible)
         }
 
