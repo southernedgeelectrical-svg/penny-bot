@@ -70,6 +70,7 @@ class SeeThroughWallpaperService : WallpaperService() {
         }
 
         override fun onDestroy() {
+            main.removeCallbacks(rebuild)
             displayManager?.unregisterDisplayListener(displayListener)
             Prefs.get(this@SeeThroughWallpaperService).unregisterOnSharedPreferenceChangeListener(this)
             renderer?.release()
@@ -79,6 +80,16 @@ class SeeThroughWallpaperService : WallpaperService() {
 
         override fun onSharedPreferenceChanged(p: SharedPreferences?, key: String?) {
             renderer?.refresh()
+        }
+
+        private val rebuild = Runnable {
+            val holder = surfaceHolder
+            if (holder.surface?.isValid != true) return@Runnable
+            renderer?.release()
+            renderer = FeedRenderer(this@SeeThroughWallpaperService, holder.surface)
+            val f = holder.surfaceFrame
+            renderer?.setSize(f.width(), f.height())
+            if (visible) renderer?.setCameraOn(true)
         }
 
         private fun myDisplayId(): Int = try {
@@ -97,6 +108,9 @@ class SeeThroughWallpaperService : WallpaperService() {
                 if (f.width() != p.x || f.height() != p.y) {
                     Log.i("SeeThrough", "resize wallpaper ${f.width()}x${f.height()} -> ${p.x}x${p.y}")
                     surfaceHolder.setFixedSize(p.x, p.y) // makes the engine re-lay out its window
+                    // Start drawing again on a fresh surface once the window has its new size
+                    main.removeCallbacks(rebuild)
+                    main.postDelayed(rebuild, 350)
                 }
                 renderer?.setSize(p.x, p.y)
             } catch (e: Exception) {

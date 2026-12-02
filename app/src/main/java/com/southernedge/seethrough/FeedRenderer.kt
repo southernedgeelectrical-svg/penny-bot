@@ -336,7 +336,8 @@ class FeedRenderer(
             val ih = if (rot % 180 == 0) previewSize.height else previewSize.width
 
             // Fill the screen (center-crop), then apply the user's zoom
-            val fill = max(width.toFloat() / iw, height.toFloat() / ih) * pr.zoom
+            // Never smaller than the screen, so there is no dark border around the picture
+            val fill = max(width.toFloat() / iw, height.toFloat() / ih) * max(1f, pr.zoom)
             val sx = iw * fill / width
             val sy = ih * fill / height
 

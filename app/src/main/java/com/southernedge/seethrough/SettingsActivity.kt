@@ -144,7 +144,7 @@ class SettingsActivity : Activity() {
         panel.addView(row1)
 
         zoomLabel = label(); panel.addView(zoomLabel)
-        zoomBar = seek(250) { saveFromControls() }; panel.addView(zoomBar)
+        zoomBar = seek(300) { saveFromControls() }; panel.addView(zoomBar)
         xLabel = label(); panel.addView(xLabel)
         xBar = seek(100) { saveFromControls() }; panel.addView(xBar)
         yLabel = label(); panel.addView(yLabel)
@@ -199,7 +199,7 @@ class SettingsActivity : Activity() {
         loading = true
         val p = Prefs.profile(this, screen)
         title.text = "Adjusting: ${screen.label}"
-        zoomBar.progress = ((p.zoom * 100f) - 50f).roundToInt().coerceIn(0, 250)
+        zoomBar.progress = ((p.zoom * 100f) - 100f).roundToInt().coerceIn(0, 300)
         xBar.progress = ((p.offsetX * 100f) + 50f).roundToInt().coerceIn(0, 100)
         yBar.progress = ((p.offsetY * 100f) + 50f).roundToInt().coerceIn(0, 100)
         brightBar.progress = ((Prefs.brightness(this) * 100f) - 20f).roundToInt().coerceIn(0, 80)
@@ -212,7 +212,7 @@ class SettingsActivity : Activity() {
         if (loading) return
         val old = Prefs.profile(this, screen)
         Prefs.saveProfile(this, screen, old.copy(
-            zoom = (zoomBar.progress + 50) / 100f,
+            zoom = (zoomBar.progress + 100) / 100f,
             offsetX = (xBar.progress - 50) / 100f,
             offsetY = (yBar.progress - 50) / 100f
         ))
@@ -221,7 +221,7 @@ class SettingsActivity : Activity() {
     }
 
     private fun updateLabels() {
-        zoomLabel.text = "Zoom: ${zoomBar.progress + 50}%"
+        zoomLabel.text = "Zoom: ${zoomBar.progress + 100}%"
         xLabel.text = "Left / right: ${signed(xBar.progress - 50)}"
         yLabel.text = "Up / down: ${signed(yBar.progress - 50)}"
         brightLabel.text = "Brightness: ${brightBar.progress + 20}%"
